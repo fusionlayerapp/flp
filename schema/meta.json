@@ -10,7 +10,7 @@
     "uacp": {
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
-      "description": "UACP spec version this primitive targets (e.g. '1.0.0')."
+      "description": "UACP spec version this primitive targets (e.g. '0.6.0')."
     },
     "kind": {
       "type": "string",

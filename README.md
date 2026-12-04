@@ -1,5 +1,7 @@
 # FusionLayer Primitives (FLP)
 
+[![CI](https://github.com/fusionlayerapp/flp/actions/workflows/ci.yml/badge.svg)](https://github.com/fusionlayerapp/flp/actions/workflows/ci.yml)
+
 > **Status:** v1.0 draft specification.
 
 FLP is an open file-format family for declaring user-authored AI orchestration primitives. The same primitive file works across any FLP-compliant runtime; FusionLayer is the reference implementation.
@@ -41,7 +43,7 @@ Every kind except Template starts with the same `meta` block ([`schema/meta.json
 
 ```yaml
 meta:
-  uacp: "1.0.0"
+  uacp: "0.6.0"
   kind: policy
   id: "@fl/redact-pii"
   version: "1.0.0"
