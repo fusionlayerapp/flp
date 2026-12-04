@@ -29,7 +29,7 @@ test('flp-lint CLI writes to CLI and optional --output file (#10)', async () => 
     const outFile = join(tmpDir, 'doctor.json')
     const cliOut = execFileSync(
       process.execPath,
-      [resolve('C:/Projects/flp/tools/flp-lint/bin/flp-lint.js'), 'doctor', '--output', outFile],
+      [resolve(dirname(fileURLToPath(import.meta.url)), '../bin/flp-lint.js'), 'doctor', '--output', outFile],
       { encoding: 'utf8' },
     )
     assert.match(cliOut, /HEALTHY/)
