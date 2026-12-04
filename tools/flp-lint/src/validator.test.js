@@ -136,18 +136,34 @@ describe('validate — unknown kind', () => {
   })
 })
 
+const packMeta = (over = {}) => ({ uacp: '1.0.0', kind: 'pack', id: '@test/my-pack', version: '1.0.0', name: 'My Pack', ...over })
+
 describe('validate — pack', () => {
   test('accepts valid pack', () => {
     const r = validate({
-      kind: 'pack', version: '1.0.0', id: '@test/my-pack', name: 'My Pack',
+      meta: packMeta(),
       primitives: [{ kind: 'policy', ref: '@test/redact-pii' }],
     })
     assert.ok(r.ok, JSON.stringify(r.errors))
   })
 
+  test('rejects the flat pack form (kind/id/version at the root)', () => {
+    const r = validate({
+      kind: 'pack', version: '1.0.0', id: '@test/my-pack', name: 'My Pack',
+      primitives: [{ kind: 'policy', ref: '@test/redact-pii' }],
+    })
+    assert.ok(!r.ok)
+  })
+
+  test('rejects pack without meta.name', () => {
+    const { name, ...meta } = packMeta()
+    const r = validate({ meta, primitives: [{ kind: 'policy', ref: '@test/redact-pii' }] })
+    assert.ok(!r.ok)
+  })
+
   test('rejects pack with empty primitives', () => {
     const r = validate({
-      kind: 'pack', version: '1.0.0', id: '@test/x', name: 'X',
+      meta: packMeta({ id: '@test/x', name: 'X' }),
       primitives: [],
     })
     assert.ok(!r.ok)
@@ -155,10 +171,7 @@ describe('validate — pack', () => {
 
   test('accepts pack with AAP actions array', () => {
     const r = validate({
-      kind: 'pack',
-      version: '1.0.0',
-      id: '@test/agent-pack',
-      name: 'Agent Pack',
+      meta: packMeta({ id: '@test/agent-pack', name: 'Agent Pack' }),
       primitives: [{ kind: 'playbook', ref: './playbook.flpb.yml' }],
       actions: [
         {
@@ -175,10 +188,7 @@ describe('validate — pack', () => {
 
   test('rejects pack action with invalid descriptor_signature', () => {
     const r = validate({
-      kind: 'pack',
-      version: '1.0.0',
-      id: '@test/agent-pack',
-      name: 'Agent Pack',
+      meta: packMeta({ id: '@test/agent-pack', name: 'Agent Pack' }),
       primitives: [{ kind: 'playbook', ref: './playbook.flpb.yml' }],
       actions: [
         {
@@ -189,6 +199,19 @@ describe('validate — pack', () => {
       ],
     })
     assert.ok(!r.ok)
+  })
+})
+
+describe('validate — meta display fields', () => {
+  test('accepts meta.name and meta.description on a playbook', () => {
+    const r = validate({
+      meta: { uacp: '1.0.0', kind: 'playbook', id: '@test/pb', version: '1.0.0', name: 'Coding', description: 'Plan then implement.' },
+      steps: [
+        { id: 'plan', name: 'Plan', prompt: 'Plan the change.' },
+        { id: 'implement', name: 'Implement', prompt: 'Implement {{previous}}.' },
+      ],
+    })
+    assert.ok(r.ok, JSON.stringify(r.errors))
   })
 })
 

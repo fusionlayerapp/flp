@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `pack` now uses the common `meta` block like every other signed kind (root: `meta`, `license`, `primitives`, `actions`, `tags`); `meta.name` is required for packs. The flat pack form is no longer accepted. Packs can now be signed with FLP-SIG-V2 (#17).
+- `meta` gains optional `name` and `description` display fields for every kind (#17).
+- `meta.kind` no longer lists `template`; templates keep their flat root (#17).
+
 ## [1.0.0] - 2026-05-31
 
 ### Added

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { resolve } from 'node:path'
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { FLP_ERROR_CATALOG, inspectFlpFile, runFlpDoctor } from './index.js'
 
 test('FLP doctor and error catalog pass readiness checks (#9)', () => {
@@ -11,7 +12,7 @@ test('FLP doctor and error catalog pass readiness checks (#9)', () => {
 })
 
 test('inspectFlpFile inspects example FLP primitive and computes canonical digest (#9)', () => {
-  const file = resolve('C:/Projects/flp/examples/packs/vendor-agnostic-research-agent/pack.flpk.yml')
+  const file = resolve(dirname(fileURLToPath(import.meta.url)), '../../../examples/packs/vendor-agnostic-research-agent/pack.flpk.yml')
   const info = inspectFlpFile(file)
   assert.equal(info.ok, true)
   assert.equal(info.kind, 'pack')
