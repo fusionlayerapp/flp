@@ -22,6 +22,8 @@ Every AI product that lets a user customize behavior — enforce a PII policy, s
 | Template | `.flt.yml` | UI/UX preset |
 | Pack | `.flpk.yml` | Bundle of multiple primitives, versioned together |
 
+Every kind except Template starts with the same `meta` block ([`schema/meta.json`](schema/meta.json): `uacp`, `kind`, `id`, `version`, optional `name`, `description`, `author`, signature fields). Template is a UI preset with a flat root and an unscoped slug id.
+
 ## What's here now
 
 - JSON Schema for every kind — [`schema/`](schema/)
@@ -70,7 +72,7 @@ See [ROADMAP.md](ROADMAP.md).
 ## Related
 
 - [fusionlayerapp/uacp](https://github.com/fusionlayerapp/uacp) — Unified AI Context Protocol
-- [fusionlayerapp/adapter-protocol](https://github.com/fusionlayerapp/adapter-protocol) — AI Adapter Protocol
+- [fusionlayerapp/vendor-adapter-protocol](https://github.com/fusionlayerapp/vendor-adapter-protocol) — Vendor Adapter Protocol
 - [fusionlayerapp/aap](https://github.com/fusionlayerapp/aap) — Agent Action Protocol
 - [fusionlayerapp/capture-manifest](https://github.com/fusionlayerapp/capture-manifest) — Capture-Manifest
 

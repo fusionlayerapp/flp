@@ -47,7 +47,7 @@ export function validate(doc) {
   // Determine kind
   const kind = doc?.meta?.kind ?? doc?.kind
   if (!kind) {
-    errors.push('Missing kind: add meta.kind (e.g. "policy") or kind field (for template/pack).')
+    errors.push('Missing kind: add meta.kind (e.g. "policy") or a root kind field (template only).')
     return { ok: false, errors, warnings }
   }
 

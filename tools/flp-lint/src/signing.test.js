@@ -45,6 +45,25 @@ describe('FLP Core FLP-SIG-V2 Signing & Capability Gate (#5)', () => {
     assert.equal(bad.reason, 'signature_mismatch')
   })
 
+  test('signs and verifies a pack (meta block) with FLP-SIG-V2', () => {
+    const rootKeys = generateFlpEd25519KeyPair()
+    const pubKeys = generateFlpEd25519KeyPair()
+    const cert = issueFlpPublisherCert({
+      publisherId: '@acme',
+      publisherPublicKeyPem: pubKeys.publicKeyPem,
+      rootPrivateKeyPem: rootKeys.privateKeyPem,
+    })
+    const pack = {
+      meta: { uacp: '1.0.0', kind: 'pack', id: '@acme/agent-pack', version: '1.0.0', name: 'Agent Pack' },
+      primitives: [{ kind: 'playbook', ref: './playbook.flpb.yml' }],
+      actions: [{ name: 'post_webhook', ref: './actions/post.aap.json', side_effects: ['network'] }],
+    }
+    const signed = signFlpBundleV2(pack, { publisherPrivateKeyPem: pubKeys.privateKeyPem, publisherCert: cert })
+    assert.equal(verifyFlpBundleV2(signed, { rootPublicKeyPem: rootKeys.publicKeyPem }).valid, true)
+    signed.actions[0].side_effects = ['network', 'secret_access']
+    assert.equal(verifyFlpBundleV2(signed, { rootPublicKeyPem: rootKeys.publicKeyPem }).reason, 'signature_mismatch')
+  })
+
   test('evaluates declared capabilities and flags high-risk side effects', () => {
     const cap = evaluateFlpCapabilities({
       kind: 'pack',

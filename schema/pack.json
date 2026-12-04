@@ -4,19 +4,14 @@
   "title": "FLP Pack",
   "description": "Versioned bundle of multiple FLP primitives distributed and installed as a unit.",
   "type": "object",
-  "required": ["kind", "version", "id", "name", "primitives"],
+  "required": ["meta", "primitives"],
   "additionalProperties": false,
   "properties": {
-    "kind": { "const": "pack" },
-    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
-    "id": {
-      "type": "string",
-      "pattern": "^@[\\w-]+\\/[\\w-]+$",
-      "description": "Scoped identifier, e.g. '@acme/code-review-pack'."
+    "meta": {
+      "$ref": "meta",
+      "required": ["name"],
+      "properties": { "kind": { "const": "pack" } }
     },
-    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-    "description": { "type": "string", "maxLength": 500 },
-    "author": { "type": "string" },
     "license": { "type": "string", "description": "SPDX license identifier (e.g. 'MIT', 'Apache-2.0')." },
     "primitives": {
       "type": "array",

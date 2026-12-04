@@ -1,11 +1,13 @@
 # MIT License — Copyright 2026 FusionLayer Contributors
 # https://github.com/fusionlayerapp/flp/blob/main/LICENSE
 
-kind: pack
-version: "1.0.0"
-id: "@fl/code-review-pack"
-name: "Code Review Pack"
-description: "Everything you need for consistent, high-quality AI code reviews. Bundles the code-review intent, cheap-then-strong strategy, concise guideline, and markdown structure guideline."
+meta:
+  uacp: "1.0.0"
+  kind: pack
+  id: "@fl/code-review-pack"
+  version: "1.0.0"
+  name: "Code Review Pack"
+  description: "Everything you need for consistent, high-quality AI code reviews. Bundles the code-review intent, cheap-then-strong strategy, concise guideline, and markdown structure guideline."
 
 primitives:
   - kind: intent
