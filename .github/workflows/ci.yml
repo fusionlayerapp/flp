@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/flp-lint/package-lock.json
+      - run: npm ci
+        working-directory: tools/flp-lint
+      - run: npm test
+        working-directory: tools/flp-lint
+      - name: Compile all JSON schemas
+        run: node tools/flp-lint/scripts/check-schemas.js
+      - name: Lint every example primitive
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const { execFileSync } = require("node:child_process");
+            function walk(dir) {
+              for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+                const p = path.join(dir, e.name);
+                if (e.isDirectory()) walk(p);
+                else if (e.name.endsWith(".yml")) {
+                  execFileSync("node", ["tools/flp-lint/bin/flp-lint.js", p], { stdio: "inherit" });
+                }
+              }
+            }
+            walk("examples");
+          '

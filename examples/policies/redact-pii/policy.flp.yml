@@ -2,7 +2,7 @@
 # https://github.com/fusionlayerapp/flp/blob/main/LICENSE
 
 meta:
-  uacp: "1.0.0"
+  uacp: "0.6.0"
   kind: policy
   id: "@fl/redact-pii"
   version: "1.0.0"
