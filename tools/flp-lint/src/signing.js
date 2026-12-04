@@ -1,9 +1,11 @@
-// FLP Core Cryptographic Signing (FLP-SIG-V2) & Capability Gate (#5)
+// FLP Artifact Cryptographic Signing (single scheme: SHA-384, top-level signature/signedAt/publisherCert)
 
 import crypto from 'node:crypto'
 
-export const FLP_SIG_V2_DOMAIN = 'FLP-SIG-V2:'
-export const FLP_CERT_V2_DOMAIN = 'FLP-CERT-V2:'
+export const ARTIFACT_SIG_DOMAIN = 'FLP-ARTIFACT-SIG\n'
+export const ARTIFACT_PUBCERT_DOMAIN = 'FLP-ARTIFACT-PUBCERT\n'
+const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/
+const MAX_CLOCK_SKEW_MS = 5 * 60_000
 
 export const HIGH_RISK_CAPABILITIES = new Set([
   'network',
@@ -13,25 +15,51 @@ export const HIGH_RISK_CAPABILITIES = new Set([
   'secret_access',
 ])
 
-function canonicalizeObject(v) {
-  if (Array.isArray(v)) return v.map(canonicalizeObject)
-  if (!v || typeof v !== 'object') return v
-  const out = {}
-  for (const k of Object.keys(v).sort()) {
-    out[k] = canonicalizeObject(v[k])
+function canonicalizeValue(val) {
+  if (val === null || typeof val !== 'object') return val
+  if (Array.isArray(val)) return val.map(canonicalizeValue)
+  const sorted = Object.create(null)
+  for (const key of Object.keys(val).sort()) {
+    if (val[key] !== undefined) {
+      sorted[key] = canonicalizeValue(val[key])
+    }
   }
-  return out
+  return sorted
 }
 
-export function canonicalFlpDigest(doc) {
-  const clone = JSON.parse(JSON.stringify(doc || {}))
-  if (clone.meta && typeof clone.meta === 'object') {
-    delete clone.meta.signature
-    delete clone.meta.sigVersion
-    delete clone.meta.publisherCert
+function stripSignatures(doc) {
+  if (!doc || typeof doc !== 'object') return {}
+  const { signature: _s, publisherCert: _pc, signedAt: _sa, ...rest } = doc
+  if (rest.meta && typeof rest.meta === 'object') {
+    const { signature: _ms, publisherCert: _mpc, signedAt: _msa, ...metaRest } = rest.meta
+    rest.meta = metaRest
   }
-  const payload = `${FLP_SIG_V2_DOMAIN}${JSON.stringify(canonicalizeObject(clone))}`
-  return crypto.createHash('sha256').update(payload, 'utf8').digest()
+  return rest
+}
+
+function isIsoUtc(value) {
+  return typeof value === 'string' && ISO_UTC_RE.test(value) && !Number.isNaN(Date.parse(value))
+}
+
+function isStringArray(value) {
+  return Array.isArray(value) && value.every((v) => typeof v === 'string')
+}
+
+function pickConsistent(doc, field) {
+  const top = doc[field]
+  const metaObj = doc.meta && typeof doc.meta === 'object' ? doc.meta[field] : undefined
+  if (top !== undefined && metaObj !== undefined && top !== metaObj) return { conflict: true }
+  return { value: String(metaObj ?? top ?? '') }
+}
+
+export function computeCanonicalArtifactDigest(doc, { signedAt = null } = {}) {
+  const clean = canonicalizeValue(stripSignatures(doc))
+  const bodyJson = JSON.stringify(clean)
+  const tsPart = signedAt ? `\nsignedAt:${signedAt}` : ''
+  return crypto
+    .createHash('sha384')
+    .update(ARTIFACT_SIG_DOMAIN + bodyJson + tsPart, 'utf8')
+    .digest()
 }
 
 export function generateFlpEd25519KeyPair() {
@@ -42,81 +70,77 @@ export function generateFlpEd25519KeyPair() {
   }
 }
 
-export function issueFlpPublisherCert({
+export function issueArtifactPublisherCert({
+  subjectPublicKeyPem,
   publisherId,
-  publisherPublicKeyPem,
+  allowedIds = ['*'],
+  allowedKinds = ['*'],
+  allowedCapabilities = ['*'],
+  notBefore = new Date().toISOString(),
+  notAfter = new Date(Date.now() + 365 * 86400_000).toISOString(),
   rootPrivateKeyPem,
-  expiresAt = new Date(Date.now() + 365 * 86400_000).toISOString(),
 }) {
-  const body = {
-    version: 2,
+  const certBody = {
+    version: 1,
     publisherId: String(publisherId),
-    publisherPublicKeyPem: String(publisherPublicKeyPem).trim(),
-    expiresAt,
+    subjectPublicKeyPem: String(subjectPublicKeyPem).trim(),
+    allowedIds,
+    allowedKinds,
+    allowedCapabilities,
+    notBefore,
+    notAfter,
   }
-  const msg = Buffer.from(`${FLP_CERT_V2_DOMAIN}${JSON.stringify(canonicalizeObject(body))}`, 'utf8')
-  const sig = crypto.sign(null, msg, rootPrivateKeyPem).toString('base64url')
-  return Buffer.from(JSON.stringify({ ...body, sig }), 'utf8').toString('base64url')
+  const payload = Buffer.from(ARTIFACT_PUBCERT_DOMAIN + JSON.stringify(canonicalizeValue(certBody)), 'utf8')
+  const signature = crypto.sign(null, payload, rootPrivateKeyPem).toString('base64')
+  return { ...certBody, signature }
 }
 
-export function verifyFlpPublisherCert(certBase64Url, rootPublicKeyPem, now = Date.now()) {
+export function verifyArtifactPublisherCert(cert, rootPublicKeyPem, { referenceTime = null } = {}) {
+  if (
+    !cert || typeof cert !== 'object' || cert.version !== 1
+    || typeof cert.signature !== 'string' || typeof cert.subjectPublicKeyPem !== 'string'
+    || typeof cert.publisherId !== 'string' || !cert.publisherId
+    || !isStringArray(cert.allowedIds) || !isStringArray(cert.allowedKinds) || !isStringArray(cert.allowedCapabilities)
+    || !isIsoUtc(cert.notBefore) || !isIsoUtc(cert.notAfter)
+  ) {
+    return { valid: false, reason: 'Malformed publisher certificate' }
+  }
   try {
-    const raw = JSON.parse(Buffer.from(String(certBase64Url || ''), 'base64url').toString('utf8'))
-    if (raw.version !== 2 || !raw.publisherPublicKeyPem || !raw.sig) {
-      return { valid: false, reason: 'malformed_cert' }
+    const { signature, ...certBody } = cert
+    const payload = Buffer.from(ARTIFACT_PUBCERT_DOMAIN + JSON.stringify(canonicalizeValue(certBody)), 'utf8')
+    const sigOk = crypto.verify(null, payload, rootPublicKeyPem, Buffer.from(signature, 'base64'))
+    if (!sigOk) return { valid: false, reason: 'Invalid publisher certificate signature' }
+
+    const checkTs = referenceTime ? new Date(referenceTime).getTime() : Date.now()
+    if (Number.isNaN(checkTs)) return { valid: false, reason: 'Invalid timestamp' }
+    if (checkTs < Date.parse(cert.notBefore)) {
+      return { valid: false, reason: 'Publisher certificate not yet valid' }
     }
-    if (raw.expiresAt && Date.parse(raw.expiresAt) < now) {
-      return { valid: false, reason: 'expired_cert' }
+    if (checkTs > Date.parse(cert.notAfter)) {
+      return { valid: false, reason: 'Publisher certificate expired at signing time' }
     }
-    const { sig, ...body } = raw
-    const msg = Buffer.from(`${FLP_CERT_V2_DOMAIN}${JSON.stringify(canonicalizeObject(body))}`, 'utf8')
-    const ok = crypto.verify(null, msg, rootPublicKeyPem, Buffer.from(sig, 'base64url'))
-    if (!ok) return { valid: false, reason: 'invalid_cert_signature' }
-    return {
-      valid: true,
-      publisherId: body.publisherId,
-      publisherPublicKeyPem: body.publisherPublicKeyPem,
-    }
-  } catch {
-    return { valid: false, reason: 'malformed_cert' }
+    return { valid: true, publisherId: cert.publisherId }
+  } catch (err) {
+    return { valid: false, reason: err.message }
   }
 }
 
-export function signFlpBundleV2(doc, { publisherPrivateKeyPem, publisherCert = null }) {
-  const copy = JSON.parse(JSON.stringify(doc || {}))
-  if (!copy.meta || typeof copy.meta !== 'object') {
-    throw new Error('FLP document must include a meta object')
+export function signArtifact(doc, {
+  privateKeyPem,
+  publisherCert = null,
+  signedAt = new Date().toISOString(),
+} = {}) {
+  const digest = computeCanonicalArtifactDigest(doc, { signedAt })
+  const signature = crypto.sign(null, digest, privateKeyPem).toString('base64')
+  const result = {
+    ...stripSignatures(doc),
+    signedAt,
+    signature,
   }
-  const digest = canonicalFlpDigest(copy)
-  const sig = crypto.sign(null, digest, publisherPrivateKeyPem).toString('base64url')
-  copy.meta.sigVersion = 2
-  copy.meta.signature = sig
-  if (publisherCert) copy.meta.publisherCert = publisherCert
-  return copy
-}
-
-export function verifyFlpBundleV2(doc, { rootPublicKeyPem = null, publisherPublicKeyPem = null } = {}) {
-  if (!doc?.meta?.signature || doc?.meta?.sigVersion !== 2) {
-    return { valid: false, reason: 'missing_v2_signature' }
+  if (publisherCert) {
+    result.publisherCert = publisherCert
   }
-  let signerKeyPem = publisherPublicKeyPem
-  let publisherId = null
-
-  if (doc.meta.publisherCert && rootPublicKeyPem) {
-    const certRes = verifyFlpPublisherCert(doc.meta.publisherCert, rootPublicKeyPem)
-    if (!certRes.valid) return certRes
-    signerKeyPem = certRes.publisherPublicKeyPem
-    publisherId = certRes.publisherId
-  }
-
-  if (!signerKeyPem) {
-    return { valid: false, reason: 'missing_signer_public_key' }
-  }
-
-  const digest = canonicalFlpDigest(doc)
-  const ok = crypto.verify(null, digest, signerKeyPem, Buffer.from(doc.meta.signature, 'base64url'))
-  if (!ok) return { valid: false, reason: 'signature_mismatch' }
-  return { valid: true, sigVersion: 2, publisherId }
+  return result
 }
 
 export function evaluateFlpCapabilities(doc) {
@@ -127,10 +151,96 @@ export function evaluateFlpCapabilities(doc) {
   for (const tool of doc?.meta?.contributes?.tools || []) {
     for (const se of tool?.side_effects || []) capabilities.add(se)
   }
+  for (const cap of doc?.meta?.capabilities || []) capabilities.add(String(cap))
   const highRisk = [...capabilities].filter((c) => HIGH_RISK_CAPABILITIES.has(c))
   return {
     capabilities: [...capabilities],
     highRisk,
     requiresWarning: highRisk.length > 0,
+  }
+}
+
+export function verifyArtifact(signedDoc, { rootPublicKeyPem }) {
+  try {
+    if (!signedDoc || typeof signedDoc !== 'object' || typeof signedDoc.signature !== 'string' || !signedDoc.signature) {
+      return { valid: false, reason: 'Missing signature' }
+    }
+    const signedAt = signedDoc.signedAt
+    if (!isIsoUtc(signedAt)) {
+      return { valid: false, reason: 'signedAt must be an ISO-8601 UTC timestamp' }
+    }
+    if (Date.parse(signedAt) > Date.now() + MAX_CLOCK_SKEW_MS) {
+      return { valid: false, reason: 'signedAt is in the future' }
+    }
+    const id = pickConsistent(signedDoc, 'id')
+    const kind = pickConsistent(signedDoc, 'kind')
+    if (id.conflict || kind.conflict) {
+      return { valid: false, reason: 'Top-level and meta id/kind disagree' }
+    }
+
+    const digest = computeCanonicalArtifactDigest(signedDoc, { signedAt })
+    const sigBuf = Buffer.from(signedDoc.signature, 'base64')
+
+    if (signedDoc.publisherCert) {
+      const certCheck = verifyArtifactPublisherCert(signedDoc.publisherCert, rootPublicKeyPem, { referenceTime: signedAt })
+      if (!certCheck.valid) {
+        return { valid: false, reason: `Publisher certificate rejected: ${certCheck.reason}` }
+      }
+      const cert = signedDoc.publisherCert
+      const artifactId = id.value
+      const artifactKind = kind.value.toLowerCase()
+
+      if (!cert.allowedIds.includes('*')) {
+        const idAllowed = cert.allowedIds.some((pattern) => {
+          if (pattern === artifactId) return true
+          if (pattern.endsWith('*')) return artifactId.startsWith(pattern.slice(0, -1))
+          return false
+        })
+        if (!idAllowed) {
+          return { valid: false, reason: `Publisher "${cert.publisherId}" is not authorized to sign artifact ID "${artifactId}"` }
+        }
+      }
+
+      if (!cert.allowedKinds.includes('*')) {
+        if (!cert.allowedKinds.map((k) => String(k).toLowerCase()).includes(artifactKind)) {
+          return { valid: false, reason: `Publisher "${cert.publisherId}" is not authorized to sign kind "${artifactKind}"` }
+        }
+      }
+
+      const reqCaps = evaluateFlpCapabilities(signedDoc).capabilities
+      if (!cert.allowedCapabilities.includes('*')) {
+        for (const reqCap of reqCaps) {
+          if (!cert.allowedCapabilities.includes(reqCap)) {
+            return { valid: false, reason: `Artifact requires capability "${reqCap}" outside publisher certificate scope` }
+          }
+        }
+      }
+
+      const sigOk = crypto.verify(null, digest, cert.subjectPublicKeyPem, sigBuf)
+      if (!sigOk) {
+        return { valid: false, reason: 'Artifact signature mismatch against publisher certificate key' }
+      }
+      return {
+        valid: true,
+        trustedBy: 'publisherCert',
+        publisherId: cert.publisherId,
+        signedAt,
+        capabilities: reqCaps,
+      }
+    }
+
+    const directOk = crypto.verify(null, digest, rootPublicKeyPem, sigBuf)
+    if (!directOk) {
+      return { valid: false, reason: 'Self-signed or untrusted artifact without a valid publisherCert' }
+    }
+    return {
+      valid: true,
+      trustedBy: 'root',
+      publisherId: 'fusionlayer-official',
+      signedAt,
+      capabilities: evaluateFlpCapabilities(signedDoc).capabilities,
+    }
+  } catch (err) {
+    return { valid: false, reason: err.message }
   }
 }

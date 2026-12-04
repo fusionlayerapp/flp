@@ -4,22 +4,46 @@
   "title": "FLP Routine",
   "description": "Cron-scheduled task: fetch inputs, run a prompt, deliver output via one or more channels.",
   "type": "object",
-  "required": ["meta", "schedule", "delivery"],
+  "required": [
+    "meta",
+    "schedule",
+    "delivery"
+  ],
   "additionalProperties": false,
   "properties": {
     "meta": {
       "$ref": "meta",
-      "properties": { "kind": { "const": "routine" } }
+      "properties": {
+        "kind": {
+          "const": "routine"
+        }
+      }
     },
     "schedule": {
       "type": "object",
-      "required": ["cron"],
+      "required": [
+        "cron"
+      ],
       "additionalProperties": false,
       "properties": {
-        "cron": { "type": "string", "minLength": 1, "description": "Standard cron expression (5-field)." },
-        "timezone": { "type": "string", "description": "IANA timezone (e.g. 'America/New_York'). Defaults to UTC." },
-        "jitter_mins": { "type": "number", "minimum": 0, "description": "Random jitter in minutes added at execution time." },
-        "quiet_hours": { "type": "string", "description": "Hours to suppress delivery (e.g. '22-07')." }
+        "cron": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Standard cron expression (5-field)."
+        },
+        "timezone": {
+          "type": "string",
+          "description": "IANA timezone (e.g. 'America/New_York'). Defaults to UTC."
+        },
+        "jitter_mins": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Random jitter in minutes added at execution time."
+        },
+        "quiet_hours": {
+          "type": "string",
+          "description": "Hours to suppress delivery (e.g. '22-07')."
+        }
       }
     },
     "prompt": {
@@ -30,13 +54,31 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["type"],
+        "required": [
+          "type"
+        ],
         "additionalProperties": false,
         "properties": {
-          "type": { "type": "string", "enum": ["rss", "web", "search", "memory"] },
-          "url": { "type": "string", "format": "uri" },
-          "max_items": { "type": "number", "exclusiveMinimum": 0 },
-          "query": { "type": "string" }
+          "type": {
+            "type": "string",
+            "enum": [
+              "rss",
+              "web",
+              "search",
+              "memory"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "max_items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "query": {
+            "type": "string"
+          }
         }
       }
     },
@@ -45,27 +87,67 @@
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["type"],
+        "required": [
+          "type"
+        ],
         "additionalProperties": false,
         "properties": {
-          "type": { "type": "string", "enum": ["email", "whatsapp", "telegram", "sms", "webhook"] },
-          "to": { "type": "string" },
-          "chat_id": { "type": "string" },
-          "url": { "type": "string", "format": "uri" },
-          "subject": { "type": "string" },
-          "bundling": { "type": "string", "enum": ["default", "never"] }
+          "type": {
+            "type": "string",
+            "enum": [
+              "email",
+              "whatsapp",
+              "telegram",
+              "sms",
+              "webhook"
+            ]
+          },
+          "to": {
+            "type": "string"
+          },
+          "chat_id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "bundling": {
+            "type": "string",
+            "enum": [
+              "default",
+              "never"
+            ]
+          }
         }
       }
     },
     "outbound_hosts": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "Allowlist of external hostnames this routine may fetch from."
     },
     "bundling": {
       "type": "string",
-      "enum": ["default", "never"],
+      "enum": [
+        "default",
+        "never"
+      ],
       "description": "Global bundling override for all delivery channels."
+    },
+    "signature": {
+      "$ref": "meta#/$defs/signature"
+    },
+    "signedAt": {
+      "$ref": "meta#/$defs/signedAt"
+    },
+    "publisherCert": {
+      "$ref": "meta#/$defs/publisherCert"
     }
   }
 }

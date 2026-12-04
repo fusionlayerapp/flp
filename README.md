@@ -30,7 +30,7 @@ Every kind except Template starts with the same `meta` block ([`schema/meta.json
 
 - JSON Schema for every kind — [`schema/`](schema/)
 - Reference linter — [`tools/flp-lint`](tools/flp-lint) (the `flp-lint` CLI)
-- Signature format spec (Ed25519, detached) — [`docs/signing.md`](docs/signing.md)
+- Signature format spec (SHA-384, canonical JSON + optional publisherCert) — [`docs/signing.md`](docs/signing.md)
 - 1–2 reference primitives per kind — [`examples/`](examples/)
 
 **Still planned:** an optional `INDEX.json` for a federated community catalog.
@@ -64,7 +64,7 @@ rules:
 
 1. Pick the primitive kind for what you're declaring (table above) and write a `.fl*.yml` file against its schema in [`schema/`](schema/) — use the matching example in [`examples/`](examples/) as a starting point.
 2. Install the linter dependencies with `npm ci --prefix tools/flp-lint`, then run `node tools/flp-lint/bin/flp-lint.js my-policy.flp.yml` (exit code 0 = valid; add `--json` for machine-readable output).
-3. Ship the file with your project or submit it to a marketplace. Marketplace-distributed primitives should carry an Ed25519 detached signature — see [`docs/signing.md`](docs/signing.md) for the signing and verification steps.
+3. Ship the file with your project or submit it to a marketplace. Marketplace-distributed primitives should carry an inline SHA-384 FLP signature — see [`docs/signing.md`](docs/signing.md) for the signing and verification steps.
 4. Any FLP-compliant runtime (FusionLayer today) reads the same file — no engine-specific rewrite needed.
 
 ## Standardization roadmap

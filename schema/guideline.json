@@ -4,23 +4,41 @@
   "title": "FLP Guideline",
   "description": "Soft instruction appended to system prompt. Guides tone, style, format, and persona without hard enforcement.",
   "type": "object",
-  "required": ["meta", "shape"],
+  "required": [
+    "meta",
+    "shape"
+  ],
   "additionalProperties": false,
   "properties": {
     "meta": {
       "$ref": "meta",
-      "properties": { "kind": { "const": "guideline" } }
+      "properties": {
+        "kind": {
+          "const": "guideline"
+        }
+      }
     },
     "shape": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "tone": { "type": "string", "description": "Tone directive (e.g. 'professional', 'casual', 'empathetic')." },
-        "persona": { "type": "string", "description": "Persona identity the model should adopt." },
-        "instructions": { "type": "string", "description": "Free-text style instructions appended verbatim to system prompt." },
+        "tone": {
+          "type": "string",
+          "description": "Tone directive (e.g. 'professional', 'casual', 'empathetic')."
+        },
+        "persona": {
+          "type": "string",
+          "description": "Persona identity the model should adopt."
+        },
+        "instructions": {
+          "type": "string",
+          "description": "Free-text style instructions appended verbatim to system prompt."
+        },
         "forbidden_phrases": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "Phrases the model should never use."
         }
       }
@@ -29,6 +47,15 @@
       "type": "boolean",
       "default": false,
       "description": "If true, the runtime may post-process the response to enforce guideline compliance."
+    },
+    "signature": {
+      "$ref": "meta#/$defs/signature"
+    },
+    "signedAt": {
+      "$ref": "meta#/$defs/signedAt"
+    },
+    "publisherCert": {
+      "$ref": "meta#/$defs/publisherCert"
     }
   }
 }

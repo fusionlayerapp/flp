@@ -1,60 +1,50 @@
-# FLP Primitive Signing
+# FLP Artifact Signing
 
-Marketplace-distributed primitives can carry an Ed25519 detached signature to verify authorship and integrity.
+Marketplace- and registry-distributed FLP artifacts use a single cryptographic signing scheme (Ed25519 or ML-DSA over a canonical SHA-384 digest) with optional root-issued delegated publisher certificates.
 
-## Signature format
+## Envelope format
 
-A signed primitive archive is a ZIP containing:
+Signatures live directly on the parsed FLP document at the top level:
 
-```
-<primitive-name>.flp.yml     ← the primitive file
-<primitive-name>.sig          ← Ed25519 detached signature (raw bytes, 64 bytes)
-<primitive-name>.pub          ← author's Ed25519 public key (PEM, optional — verifier may resolve from registry)
-```
-
-The signature is computed over the **canonical form** of the primitive file:
-1. Parse the YAML primitive.
-2. Re-serialise to JSON with sorted keys, no trailing whitespace.
-3. Sign the UTF-8 bytes of the canonical JSON using `Ed25519`.
-
-## Key format
-
-Public keys are PEM-encoded Ed25519 keys (standard OpenSSL / Node.js `crypto` output):
-
-```
------BEGIN PUBLIC KEY-----
-<base64>
------END PUBLIC KEY-----
-```
-
-## Verification
-
-```js
-import { verify, createPublicKey } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-
-const pubKeyPem = readFileSync('author.pub', 'utf8')
-const pubKey = createPublicKey(pubKeyPem)
-const sig = readFileSync('primitive.sig')            // 64 raw bytes
-const canonical = canonicalise(readFileSync('primitive.flp.yml', 'utf8'))
-
-const ok = verify(null, Buffer.from(canonical, 'utf8'), pubKey, sig)
-console.log(ok ? 'VALID' : 'INVALID')
+```yaml
+meta:
+  uacp: "0.6.0"
+  kind: policy
+  id: "@acme/eu-guard"
+  version: "1.0.0"
+signedAt: "2026-12-04T12:00:00.000Z"
+signature: "<base64-signature>"
+publisherCert: # optional; required unless signed directly by the trusted root key
+  version: 1
+  publisherId: "@acme"
+  subjectPublicKeyPem: "-----BEGIN PUBLIC KEY-----..."
+  allowedIds: ["@acme/*"]
+  allowedKinds: ["policy", "pack"]
+  allowedCapabilities: ["*"]
+  notBefore: "2026-01-01T00:00:00.000Z"
+  notAfter: "2027-01-01T00:00:00.000Z"
+  signature: "<base64-root-signature>"
 ```
 
-## Signing (author)
+There is no separate `.sig` file, no `sigVersion` field, and no SHA-256 fallback.
 
-```js
-import { sign, generateKeyPairSync } from 'node:crypto'
+## Canonical SHA-384 digest
 
-const { privateKey } = generateKeyPairSync('ed25519')
-const canonical = canonicalise(primitiveYaml)
-const sig = sign(null, Buffer.from(canonical, 'utf8'), privateKey)
-// sig is 64 bytes — write to <name>.sig
+1. Strip `signature`, `signedAt`, and `publisherCert` from both the top level and `meta`.
+2. Canonicalize recursively: sort object keys lexicographically (omitting `undefined` values); preserve array element order.
+3. Serialize with compact JSON (`JSON.stringify`).
+4. Compute the SHA-384 digest over UTF-8 bytes:
+
+```
+FLP-ARTIFACT-SIG\n<canonical-json>\nsignedAt:<ISO-8601-UTC>
 ```
 
-## Notes
+5. Sign the raw 48-byte SHA-384 digest with the signer private key (Ed25519 or ML-DSA) and encode the signature as standard `base64` in top-level `signature`.
 
-- Signing is **optional** for reference primitives in this repo. It is **required** for primitives published to the FusionLayer marketplace.
-- The canonical form function is exported from `flp-lint` as `canonicalise(yaml: string): string`.
-- Key management (rotation, revocation) is handled by the marketplace registry, not this spec.
+## Delegated publisher certificates
+
+A root key may delegate signing authority to a publisher key via `publisherCert` (`version: 1`):
+
+- Signed payload: UTF-8 `FLP-ARTIFACT-PUBCERT\n` followed by compact canonical JSON of `{ version, publisherId, subjectPublicKeyPem, allowedIds, allowedKinds, allowedCapabilities, notBefore, notAfter }`.
+- `notBefore` and `notAfter` are validated against the artifact's `signedAt` timestamp (with `signedAt` required to be ISO-8601 UTC and within 5 minutes of clock skew).
+- Verifiers enforce `allowedIds`, `allowedKinds`, and `allowedCapabilities` from the certificate, and fail closed if top-level and `meta` `id`/`kind` disagree or if `publisherCert` is absent when the signer is not the trusted root key.
