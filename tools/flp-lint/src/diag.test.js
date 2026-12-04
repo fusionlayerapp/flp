@@ -16,7 +16,7 @@ test('inspectFlpFile inspects example FLP primitive and computes canonical diges
   const info = inspectFlpFile(file)
   assert.equal(info.ok, true)
   assert.equal(info.kind, 'pack')
-  assert.ok(typeof info.canonicalSha256 === 'string' && info.canonicalSha256.length === 64)
+  assert.ok(typeof info.canonicalSha384 === 'string' && info.canonicalSha384.length === 96)
 })
 
 test('flp-lint CLI writes to CLI and optional --output file (#10)', async () => {

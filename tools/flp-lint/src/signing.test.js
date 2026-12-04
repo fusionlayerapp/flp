@@ -1,78 +1,78 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  computeCanonicalArtifactDigest,
   generateFlpEd25519KeyPair,
-  issueFlpPublisherCert,
-  signFlpBundleV2,
-  verifyFlpBundleV2,
+  issueArtifactPublisherCert,
+  signArtifact,
+  verifyArtifact,
   evaluateFlpCapabilities,
 } from './index.js'
 
-describe('FLP Core FLP-SIG-V2 Signing & Capability Gate (#5)', () => {
-  test('issues delegated publisher cert, signs FLP bundle with FLP-SIG-V2, and detects tampering', () => {
+describe('FLP Single Artifact Signing Scheme (SHA-384, signedAt, publisherCert)', () => {
+  test('issues scoped publisher cert, signs artifact with SHA-384, and detects tampering', () => {
     const rootKeys = generateFlpEd25519KeyPair()
     const pubKeys = generateFlpEd25519KeyPair()
 
-    const cert = issueFlpPublisherCert({
+    const cert = issueArtifactPublisherCert({
       publisherId: '@acme',
-      publisherPublicKeyPem: pubKeys.publicKeyPem,
+      subjectPublicKeyPem: pubKeys.publicKeyPem,
+      allowedIds: ['@acme/*'],
+      allowedKinds: ['policy', 'pack'],
       rootPrivateKeyPem: rootKeys.privateKeyPem,
     })
 
     const doc = {
-      meta: {
-        uacp: '1.0.0',
-        kind: 'policy',
-        id: '@acme/eu-privacy',
-        version: '1.0.0',
-      },
-      rules: [{ type: 'pii_block', action: 'redact', params: { categories: ['email'] } }],
+      meta: { uacp: '0.6.0', kind: 'policy', id: '@acme/eu-guard', version: '1.0.0' },
+      rules: [{ type: 'pii_block' }],
     }
-
-    const signed = signFlpBundleV2(doc, {
-      publisherPrivateKeyPem: pubKeys.privateKeyPem,
+    const signed = signArtifact(doc, {
+      privateKeyPem: pubKeys.privateKeyPem,
       publisherCert: cert,
     })
+    assert.equal(typeof signed.signature, 'string')
+    assert.equal(typeof signed.signedAt, 'string')
+    assert.equal(signed.meta.sigVersion, undefined)
+    assert.equal(computeCanonicalArtifactDigest(signed, { signedAt: signed.signedAt }).length, 48)
 
-    const verified = verifyFlpBundleV2(signed, { rootPublicKeyPem: rootKeys.publicKeyPem })
+    const verified = verifyArtifact(signed, { rootPublicKeyPem: rootKeys.publicKeyPem })
     assert.equal(verified.valid, true)
+    assert.equal(verified.trustedBy, 'publisherCert')
     assert.equal(verified.publisherId, '@acme')
 
-    const tampered = JSON.parse(JSON.stringify(signed))
-    tampered.rules[0].action = 'allow'
-    const bad = verifyFlpBundleV2(tampered, { rootPublicKeyPem: rootKeys.publicKeyPem })
+    const tampered = { ...signed, rules: [{ type: 'budget_cap' }] }
+    const bad = verifyArtifact(tampered, { rootPublicKeyPem: rootKeys.publicKeyPem })
     assert.equal(bad.valid, false)
-    assert.equal(bad.reason, 'signature_mismatch')
   })
 
-  test('signs and verifies a pack (meta block) with FLP-SIG-V2', () => {
+  test('signs and verifies a pack (meta block) and enforces kind/id scoping', () => {
     const rootKeys = generateFlpEd25519KeyPair()
     const pubKeys = generateFlpEd25519KeyPair()
-    const cert = issueFlpPublisherCert({
+    const cert = issueArtifactPublisherCert({
       publisherId: '@acme',
-      publisherPublicKeyPem: pubKeys.publicKeyPem,
+      subjectPublicKeyPem: pubKeys.publicKeyPem,
+      allowedIds: ['@acme/*'],
+      allowedKinds: ['pack'],
       rootPrivateKeyPem: rootKeys.privateKeyPem,
     })
     const pack = {
-      meta: { uacp: '1.0.0', kind: 'pack', id: '@acme/agent-pack', version: '1.0.0', name: 'Agent Pack' },
-      primitives: [{ kind: 'playbook', ref: './playbook.flpb.yml' }],
-      actions: [{ name: 'post_webhook', ref: './actions/post.aap.json', side_effects: ['network'] }],
+      meta: { uacp: '0.6.0', kind: 'pack', id: '@acme/starter', name: 'Starter Pack', version: '1.0.0' },
+      license: 'MIT',
+      primitives: [],
     }
-    const signed = signFlpBundleV2(pack, { publisherPrivateKeyPem: pubKeys.privateKeyPem, publisherCert: cert })
-    assert.equal(verifyFlpBundleV2(signed, { rootPublicKeyPem: rootKeys.publicKeyPem }).valid, true)
-    signed.actions[0].side_effects = ['network', 'secret_access']
-    assert.equal(verifyFlpBundleV2(signed, { rootPublicKeyPem: rootKeys.publicKeyPem }).reason, 'signature_mismatch')
+    const signed = signArtifact(pack, { privateKeyPem: pubKeys.privateKeyPem, publisherCert: cert })
+    assert.equal(verifyArtifact(signed, { rootPublicKeyPem: rootKeys.publicKeyPem }).valid, true)
+
+    const wrongKind = signArtifact({ meta: { kind: 'policy', id: '@acme/p', version: '1.0.0' } }, { privateKeyPem: pubKeys.privateKeyPem, publisherCert: cert })
+    assert.equal(verifyArtifact(wrongKind, { rootPublicKeyPem: rootKeys.publicKeyPem }).valid, false)
   })
 
-  test('evaluates declared capabilities and flags high-risk side effects', () => {
-    const cap = evaluateFlpCapabilities({
-      kind: 'pack',
-      actions: [
-        { name: 'read_doc', side_effects: ['file_read'] },
-        { name: 'post_webhook', side_effects: ['network', 'secret_access'] },
-      ],
+  test('evaluates high-risk capabilities', () => {
+    const res = evaluateFlpCapabilities({
+      actions: [{ side_effects: ['network', 'file_write'] }],
+      meta: { contributes: { tools: [{ side_effects: ['secret_access'] }] } },
     })
-    assert.equal(cap.requiresWarning, true)
-    assert.deepEqual(cap.highRisk, ['network', 'secret_access'])
+    assert.equal(res.requiresWarning, true)
+    assert.ok(res.highRisk.includes('network'))
   })
 })

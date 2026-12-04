@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs'
 import yaml from 'js-yaml'
 import { lint } from './lint.js'
 import {
-  canonicalFlpDigest,
+  computeCanonicalArtifactDigest,
   generateFlpEd25519KeyPair,
-  signFlpBundleV2,
-  verifyFlpBundleV2,
+  signArtifact,
+  verifyArtifact,
   evaluateFlpCapabilities,
 } from './signing.js'
 
@@ -23,8 +23,8 @@ export const FLP_ERROR_CATALOG = Object.freeze({
     level: 'SECURITY',
     category: 'crypto',
     retryable: false,
-    message: 'FLP-SIG-V2 Ed25519 signature or publisher certificate verification failed.',
-    hint: 'Re-sign the bundle with `signFlpBundleV2` and verify the root/publisher public key.',
+    message: 'FLP artifact SHA-384 signature or publisher certificate verification failed.',
+    hint: 'Re-sign the artifact with `signArtifact` and verify the root/publisher public key.',
   },
   E_FLP_HIGH_RISK_CAPABILITY: {
     code: 'E_FLP_HIGH_RISK_CAPABILITY',
@@ -51,7 +51,7 @@ export function inspectFlpFile(filePath) {
     doc = yaml.load(readFileSync(filePath, 'utf8'))
   } catch {}
   const caps = doc ? evaluateFlpCapabilities(doc) : { capabilities: [], highRisk: [], requiresWarning: false }
-  const digestHex = doc ? canonicalFlpDigest(doc).toString('hex') : null
+  const digestHex = doc ? computeCanonicalArtifactDigest(doc, { signedAt: doc?.signedAt || doc?.meta?.signedAt || null }).toString('hex') : null
   return {
     protocol: 'FLP/1.0',
     file: filePath,
@@ -59,8 +59,8 @@ export function inspectFlpFile(filePath) {
     kind: doc?.meta?.kind || doc?.kind || null,
     id: doc?.meta?.id || doc?.id || null,
     version: doc?.meta?.version || doc?.version || null,
-    sigVersion: doc?.meta?.sigVersion || null,
-    canonicalSha256: digestHex,
+    signedAt: doc?.signedAt || doc?.meta?.signedAt || null,
+    canonicalSha384: digestHex,
     capabilities: caps,
     errors: lintRes.errors || [],
     warnings: lintRes.warnings || [],
@@ -71,18 +71,18 @@ export function runFlpDoctor() {
   const checks = []
   try {
     const kp = generateFlpEd25519KeyPair()
-    const signed = signFlpBundleV2(
+    const signed = signArtifact(
       { meta: { kind: 'policy', id: 'doc-policy', version: '1.0.0' }, rules: [] },
-      { publisherPrivateKeyPem: kp.privateKeyPem },
+      { privateKeyPem: kp.privateKeyPem },
     )
-    const verified = verifyFlpBundleV2(signed, { publisherPublicKeyPem: kp.publicKeyPem })
+    const verified = verifyArtifact(signed, { rootPublicKeyPem: kp.publicKeyPem })
     checks.push({
-      name: 'flp_sig_v2_ed25519',
+      name: 'flp_artifact_sig_sha384',
       status: verified.valid ? 'ok' : 'error',
-      detail: 'FLP-SIG-V2 Ed25519 signing & verification ready',
+      detail: 'FLP SHA-384 artifact signing & verification ready',
     })
   } catch (err) {
-    checks.push({ name: 'flp_sig_v2_ed25519', status: 'error', detail: err.message })
+    checks.push({ name: 'flp_artifact_sig_sha384', status: 'error', detail: err.message })
   }
 
   checks.push({

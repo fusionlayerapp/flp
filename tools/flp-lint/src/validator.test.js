@@ -285,15 +285,26 @@ describe('validate — playbook multi-vendor step roles & cross-references', () 
     assert.ok(res.ok, JSON.stringify(res.errors))
   })
 
-  test('validates FLP-SIG-V2 metadata and declarative MMI contribution points (commands, panels, tools)', () => {
+  test('validates signed artifact metadata and declarative MMI contribution points (commands, panels, tools)', () => {
     const r = validate({
+      signedAt: '2026-12-04T12:00:00.000Z',
+      signature: 'dGVzdA==',
+      publisherCert: {
+        version: 1,
+        publisherId: '@acme',
+        subjectPublicKeyPem: '-----BEGIN PUBLIC KEY-----test-----END PUBLIC KEY-----',
+        allowedIds: ['@acme/*'],
+        allowedKinds: ['policy'],
+        allowedCapabilities: ['*'],
+        notBefore: '2026-01-01T00:00:00.000Z',
+        notAfter: '2027-01-01T00:00:00.000Z',
+        signature: 'dGVzdA==',
+      },
       meta: {
         uacp: '1.0.0',
         kind: 'policy',
         id: '@acme/eu-guard',
         version: '1.1.0',
-        sigVersion: 2,
-        publisherCert: 'dGVzdA',
         contributes: {
           commands: [{ name: 'eu:verify', description: 'Verify EU compliance posture' }],
           panels: [{ id: 'eu-ledger', title: 'EU Audit Ledger', slot: 'inspector' }],

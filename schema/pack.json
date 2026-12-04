@@ -4,26 +4,50 @@
   "title": "FLP Pack",
   "description": "Versioned bundle of multiple FLP primitives distributed and installed as a unit.",
   "type": "object",
-  "required": ["meta", "primitives"],
+  "required": [
+    "meta",
+    "primitives"
+  ],
   "additionalProperties": false,
   "properties": {
     "meta": {
       "$ref": "meta",
-      "required": ["name"],
-      "properties": { "kind": { "const": "pack" } }
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "kind": {
+          "const": "pack"
+        }
+      }
     },
-    "license": { "type": "string", "description": "SPDX license identifier (e.g. 'MIT', 'Apache-2.0')." },
+    "license": {
+      "type": "string",
+      "description": "SPDX license identifier (e.g. 'MIT', 'Apache-2.0')."
+    },
     "primitives": {
       "type": "array",
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["kind", "ref"],
+        "required": [
+          "kind",
+          "ref"
+        ],
         "additionalProperties": false,
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["policy", "guideline", "intent", "strategy", "behavior", "playbook", "routine", "template"]
+            "enum": [
+              "policy",
+              "guideline",
+              "intent",
+              "strategy",
+              "behavior",
+              "playbook",
+              "routine",
+              "template"
+            ]
           },
           "ref": {
             "type": "string",
@@ -37,7 +61,9 @@
       "description": "Optional AAP v0.1 Action Descriptor bindings bundled with or referenced by this Agent Pack.",
       "items": {
         "type": "object",
-        "required": ["ref"],
+        "required": [
+          "ref"
+        ],
         "additionalProperties": false,
         "properties": {
           "name": {
@@ -59,13 +85,28 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["none", "network", "file_read", "file_write", "database_read", "database_write", "ui", "process", "secret_access", "external_api"]
+              "enum": [
+                "none",
+                "network",
+                "file_read",
+                "file_write",
+                "database_read",
+                "database_write",
+                "ui",
+                "process",
+                "secret_access",
+                "external_api"
+              ]
             },
             "uniqueItems": true
           },
           "on_side_effect": {
             "type": "string",
-            "enum": ["allow", "confirm", "deny"],
+            "enum": [
+              "allow",
+              "confirm",
+              "deny"
+            ],
             "description": "Pack-level default confirmation policy when this action is invoked."
           }
         }
@@ -73,8 +114,19 @@
     },
     "tags": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "Discovery tags."
+    },
+    "signature": {
+      "$ref": "meta#/$defs/signature"
+    },
+    "signedAt": {
+      "$ref": "meta#/$defs/signedAt"
+    },
+    "publisherCert": {
+      "$ref": "meta#/$defs/publisherCert"
     }
   }
 }

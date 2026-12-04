@@ -4,16 +4,27 @@
   "title": "FLP Policy",
   "description": "Hard enforcement rule applied pre- or post-generation (PII redaction, denylist, budget cap, etc.).",
   "type": "object",
-  "required": ["meta", "rules"],
+  "required": [
+    "meta",
+    "rules"
+  ],
   "additionalProperties": false,
   "properties": {
     "meta": {
       "$ref": "meta",
-      "properties": { "kind": { "const": "policy" } }
+      "properties": {
+        "kind": {
+          "const": "policy"
+        }
+      }
     },
     "enforce": {
       "type": "string",
-      "enum": ["pre", "post", "both"],
+      "enum": [
+        "pre",
+        "post",
+        "both"
+      ],
       "default": "both",
       "description": "When to apply: before generation (pre), after (post), or both."
     },
@@ -22,12 +33,23 @@
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["type"],
+        "required": [
+          "type"
+        ],
         "additionalProperties": false,
         "properties": {
           "type": {
             "type": "string",
-            "enum": ["pii_block", "secret_block", "budget_cap", "vendor_allowlist", "export_block", "banned_topics", "response_audit", "compliance_region"],
+            "enum": [
+              "pii_block",
+              "secret_block",
+              "budget_cap",
+              "vendor_allowlist",
+              "export_block",
+              "banned_topics",
+              "response_audit",
+              "compliance_region"
+            ],
             "description": "Rule type that the runtime enforcement engine recognises."
           },
           "action": {
@@ -41,6 +63,15 @@
           }
         }
       }
+    },
+    "signature": {
+      "$ref": "meta#/$defs/signature"
+    },
+    "signedAt": {
+      "$ref": "meta#/$defs/signedAt"
+    },
+    "publisherCert": {
+      "$ref": "meta#/$defs/publisherCert"
     }
   }
 }

@@ -4,7 +4,12 @@
   "title": "FLP Primitive Metadata",
   "description": "Common metadata block required at the root of every FLP primitive.",
   "type": "object",
-  "required": ["uacp", "kind", "id", "version"],
+  "required": [
+    "uacp",
+    "kind",
+    "id",
+    "version"
+  ],
   "additionalProperties": false,
   "properties": {
     "uacp": {
@@ -14,7 +19,16 @@
     },
     "kind": {
       "type": "string",
-      "enum": ["policy", "guideline", "intent", "strategy", "routine", "behavior", "playbook", "pack"],
+      "enum": [
+        "policy",
+        "guideline",
+        "intent",
+        "strategy",
+        "routine",
+        "behavior",
+        "playbook",
+        "pack"
+      ],
       "description": "Primitive kind — determines which top-level schema applies."
     },
     "id": {
@@ -43,17 +57,10 @@
       "description": "Human-readable author name or org."
     },
     "signature": {
-      "type": "string",
-      "description": "Ed25519 detached signature (base64url) — see docs/signing.md."
-    },
-    "sigVersion": {
-      "type": "integer",
-      "enum": [1, 2],
-      "description": "Signing envelope version (2 = FLP-SIG-V2 with delegated publisher certificate)."
+      "$ref": "#/$defs/signature"
     },
     "publisherCert": {
-      "type": "string",
-      "description": "Optional FLP-SIG-V2 publisher certificate (base64url)."
+      "$ref": "#/$defs/publisherCert"
     },
     "contributes": {
       "type": "object",
@@ -64,10 +71,17 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["name", "description"],
+            "required": [
+              "name",
+              "description"
+            ],
             "properties": {
-              "name": { "type": "string" },
-              "description": { "type": "string" }
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
             }
           }
         },
@@ -75,11 +89,26 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "title"],
+            "required": [
+              "id",
+              "title"
+            ],
             "properties": {
-              "id": { "type": "string" },
-              "title": { "type": "string" },
-              "slot": { "type": "string", "enum": ["inspector", "sidebar", "settings", "drawer"] }
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string",
+                "enum": [
+                  "inspector",
+                  "sidebar",
+                  "settings",
+                  "drawer"
+                ]
+              }
             }
           }
         },
@@ -87,13 +116,95 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["name", "description"],
+            "required": [
+              "name",
+              "description"
+            ],
             "properties": {
-              "name": { "type": "string" },
-              "description": { "type": "string" },
-              "input_schema": { "type": "object" }
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "input_schema": {
+                "type": "object"
+              }
             }
           }
+        }
+      }
+    },
+    "signedAt": {
+      "$ref": "#/$defs/signedAt"
+    }
+  },
+  "$defs": {
+    "signature": {
+      "type": "string",
+      "description": "Base64 Ed25519 or ML-DSA signature over the canonical SHA-384 FLP digest — see docs/signing.md."
+    },
+    "signedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp when the artifact was signed."
+    },
+    "publisherCert": {
+      "type": "object",
+      "description": "Optional root-issued delegated publisher certificate (version 1).",
+      "required": [
+        "version",
+        "publisherId",
+        "subjectPublicKeyPem",
+        "allowedIds",
+        "allowedKinds",
+        "allowedCapabilities",
+        "notBefore",
+        "notAfter",
+        "signature"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "publisherId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subjectPublicKeyPem": {
+          "type": "string",
+          "minLength": 1
+        },
+        "allowedIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowedKinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowedCapabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notBefore": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "notAfter": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "signature": {
+          "type": "string",
+          "minLength": 1
         }
       }
     }
