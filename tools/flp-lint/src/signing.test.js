@@ -23,7 +23,7 @@ describe('FLP Single Artifact Signing Scheme (SHA-384, signedAt, publisherCert)'
     })
 
     const doc = {
-      meta: { uacp: '0.6.0', kind: 'policy', id: '@acme/eu-guard', version: '1.0.0' },
+      meta: { uacp: '0.7.0', kind: 'policy', id: '@acme/eu-guard', version: '1.0.0' },
       rules: [{ type: 'pii_block' }],
     }
     const signed = signArtifact(doc, {
@@ -56,7 +56,7 @@ describe('FLP Single Artifact Signing Scheme (SHA-384, signedAt, publisherCert)'
       rootPrivateKeyPem: rootKeys.privateKeyPem,
     })
     const pack = {
-      meta: { uacp: '0.6.0', kind: 'pack', id: '@acme/starter', name: 'Starter Pack', version: '1.0.0' },
+      meta: { uacp: '0.7.0', kind: 'pack', id: '@acme/starter', name: 'Starter Pack', version: '1.0.0' },
       license: 'MIT',
       primitives: [],
     }

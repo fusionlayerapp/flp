@@ -8,7 +8,7 @@ import { compileAllSchemas } from '../scripts/check-schemas.js'
 import { lint } from './lint.js'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-const EXPECTED_UACP_VERSION = '0.6.0'
+const EXPECTED_UACP_VERSION = '0.7.0'
 
 function walkYml(dir) {
   const out = []
@@ -34,7 +34,7 @@ test('every example passes the linter', () => {
   }
 })
 
-test('no example declares a UACP version other than 0.6.0', () => {
+test('no example declares a UACP version other than 0.7.0', () => {
   const files = walkYml(join(ROOT, 'examples'))
   for (const f of files) {
     const doc = yaml.load(readFileSync(f, 'utf8'))

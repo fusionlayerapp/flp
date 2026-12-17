@@ -43,7 +43,7 @@ Every kind except Template starts with the same `meta` block ([`schema/meta.json
 
 ```yaml
 meta:
-  uacp: "0.6.0"
+  uacp: "0.7.0"
   kind: policy
   id: "@fl/redact-pii"
   version: "1.0.0"

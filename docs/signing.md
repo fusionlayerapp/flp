@@ -8,7 +8,7 @@ Signatures live directly on the parsed FLP document at the top level:
 
 ```yaml
 meta:
-  uacp: "0.6.0"
+  uacp: "0.7.0"
   kind: policy
   id: "@acme/eu-guard"
   version: "1.0.0"
