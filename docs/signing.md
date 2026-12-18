@@ -46,5 +46,6 @@ FLP-ARTIFACT-SIG\n<canonical-json>\nsignedAt:<ISO-8601-UTC>
 A root key may delegate signing authority to a publisher key via `publisherCert` (`version: 1`):
 
 - Signed payload: UTF-8 `FLP-ARTIFACT-PUBCERT\n` followed by compact canonical JSON of `{ version, publisherId, subjectPublicKeyPem, allowedIds, allowedKinds, allowedCapabilities, notBefore, notAfter }`.
-- `notBefore` and `notAfter` are validated against the artifact's `signedAt` timestamp (with `signedAt` required to be ISO-8601 UTC and within 5 minutes of clock skew).
+- `signedAt` must be ISO-8601 UTC, not more than 5 minutes ahead of the verifier's clock, and inside `[notBefore, notAfter]`.
+- `notAfter` is also checked against the verifier's clock at verification (install) time. `signedAt` is chosen by the signer, so checking it alone would let a leaked, expired publisher key backdate new signatures into its validity window.
 - Verifiers enforce `allowedIds`, `allowedKinds`, and `allowedCapabilities` from the certificate, and fail closed if top-level and `meta` `id`/`kind` disagree or if `publisherCert` is absent when the signer is not the trusted root key.

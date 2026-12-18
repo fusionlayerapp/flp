@@ -75,4 +75,46 @@ describe('FLP Single Artifact Signing Scheme (SHA-384, signedAt, publisherCert)'
     assert.equal(res.requiresWarning, true)
     assert.ok(res.highRisk.includes('network'))
   })
+  describe('publisher certificate validity window', () => {
+    const rootKeys = generateFlpEd25519KeyPair()
+    const pubKeys = generateFlpEd25519KeyPair()
+    const cert = issueArtifactPublisherCert({
+      publisherId: '@acme',
+      subjectPublicKeyPem: pubKeys.publicKeyPem,
+      notBefore: '2026-01-01T00:00:00.000Z',
+      notAfter: '2026-06-30T00:00:00.000Z',
+      rootPrivateKeyPem: rootKeys.privateKeyPem,
+    })
+    const doc = { meta: { kind: 'policy', id: '@acme/p', version: '1.0.0' } }
+    const sign = (signedAt) => signArtifact(doc, { privateKeyPem: pubKeys.privateKeyPem, publisherCert: cert, signedAt })
+    const verify = (signed, now) => verifyArtifact(signed, { rootPublicKeyPem: rootKeys.publicKeyPem, now: Date.parse(now) })
+
+    test('valid cert, signedAt and verifier clock inside the window: accepted', () => {
+      assert.equal(verify(sign('2026-03-01T00:00:00.000Z'), '2026-03-02T00:00:00.000Z').valid, true)
+    })
+
+    test('expired cert with signedAt backdated into the window: rejected', () => {
+      const result = verify(sign('2026-03-01T00:00:00.000Z'), '2026-12-18T00:00:00.000Z')
+      assert.equal(result.valid, false)
+      assert.match(result.reason, /expired/)
+    })
+
+    test('signedAt after notAfter: rejected', () => {
+      const result = verify(sign('2026-07-01T00:00:00.000Z'), '2026-07-01T00:00:00.000Z')
+      assert.equal(result.valid, false)
+      assert.match(result.reason, /expired at signing time/)
+    })
+
+    test('signedAt before notBefore: rejected', () => {
+      const result = verify(sign('2025-12-31T00:00:00.000Z'), '2026-03-01T00:00:00.000Z')
+      assert.equal(result.valid, false)
+      assert.match(result.reason, /not yet valid/)
+    })
+
+    test('signedAt ahead of the verifier clock: rejected', () => {
+      const result = verify(sign('2026-03-01T00:10:00.000Z'), '2026-03-01T00:00:00.000Z')
+      assert.equal(result.valid, false)
+      assert.match(result.reason, /future/)
+    })
+  })
 })

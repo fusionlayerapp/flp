@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Publisher certificate expiry is now also checked against the verifier's clock, not only the signer-supplied `signedAt`, so an expired publisher key can no longer backdate new signatures (#26). `verifyArtifact` takes an optional `now` (ms) for testing.
+
 ### Changed
 - Examples, docs and the meta schema description now reference UACP 0.7.0 (#24).
 - Examples and docs now reference the published UACP version 0.6.0 (#16).
