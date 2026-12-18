@@ -160,7 +160,7 @@ export function evaluateFlpCapabilities(doc) {
   }
 }
 
-export function verifyArtifact(signedDoc, { rootPublicKeyPem }) {
+export function verifyArtifact(signedDoc, { rootPublicKeyPem, now = Date.now() }) {
   try {
     if (!signedDoc || typeof signedDoc !== 'object' || typeof signedDoc.signature !== 'string' || !signedDoc.signature) {
       return { valid: false, reason: 'Missing signature' }
@@ -169,7 +169,7 @@ export function verifyArtifact(signedDoc, { rootPublicKeyPem }) {
     if (!isIsoUtc(signedAt)) {
       return { valid: false, reason: 'signedAt must be an ISO-8601 UTC timestamp' }
     }
-    if (Date.parse(signedAt) > Date.now() + MAX_CLOCK_SKEW_MS) {
+    if (Date.parse(signedAt) > now + MAX_CLOCK_SKEW_MS) {
       return { valid: false, reason: 'signedAt is in the future' }
     }
     const id = pickConsistent(signedDoc, 'id')
@@ -185,6 +185,10 @@ export function verifyArtifact(signedDoc, { rootPublicKeyPem }) {
       const certCheck = verifyArtifactPublisherCert(signedDoc.publisherCert, rootPublicKeyPem, { referenceTime: signedAt })
       if (!certCheck.valid) {
         return { valid: false, reason: `Publisher certificate rejected: ${certCheck.reason}` }
+      }
+      // signedAt is chosen by the signer, so a leaked expired key could backdate it; also check the verifier's clock.
+      if (now > Date.parse(signedDoc.publisherCert.notAfter)) {
+        return { valid: false, reason: 'Publisher certificate rejected: Publisher certificate expired' }
       }
       const cert = signedDoc.publisherCert
       const artifactId = id.value
