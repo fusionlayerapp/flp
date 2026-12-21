@@ -30,7 +30,7 @@ steps:
       - plan
     adapter:
       vendor: google
-      model_hint: gemini-2.5-flash
+      model_hint: gemini-4-neon
     prompt: >
       Execute the planned search queries using {{plan}} and collect primary citations.
     allowed_actions:
