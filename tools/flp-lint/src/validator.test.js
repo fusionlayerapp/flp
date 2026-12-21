@@ -235,7 +235,7 @@ describe('validate — playbook multi-vendor step roles & cross-references', () 
           name: 'Execute',
           role: 'executor',
           depends_on: ['plan'],
-          adapter: { vendor: 'google', model_hint: 'gemini-2.5-flash' },
+          adapter: { vendor: 'google', model_hint: 'gemini-4-neon' },
           prompt: 'Execute {{plan}}.',
           allowed_actions: ['search_web', 'write_report'],
           max_tool_turns: 8,
